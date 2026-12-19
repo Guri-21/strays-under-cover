@@ -2,6 +2,8 @@
 
 **Tonight gets cold, and some dogs have nothing to sleep on.** Anyone can report a stray or a litter with a photo and a pin. A volunteer claims it and brings a gunny sack or blanket. If nobody claims it, more people hear. Built for **WeMakeDevs x AWS Winter Hacks 2026**.
 
+**Live app: https://strays-under-cover.amplify.app**
+
 > This is about warmth and bedding, not rescue or treatment. Do not handle an injured or aggressive animal; call a local animal helpline.
 
 ## The problem
@@ -37,6 +39,7 @@ flowchart LR
 | Data | DynamoDB single table, TTL | Reports, volunteers and alert records |
 | API | API Gateway HTTP API, Cognito JWT on volunteer routes, throttled | Public reporting, signed-in claiming |
 | Map | Amazon Location | A key restricted to map tiles and to the app's own addresses |
+| Hosting | AWS Amplify | Serves the built web app over HTTPS, which phones need for location |
 | Infrastructure | AWS SAM | One template describes everything |
 
 ## The engineering that matters
