@@ -1,0 +1,274 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Strays Under Cover - report a cold stray, claim it, deliver bedding (Winter Hacks 2026)
+
+Parameters:
+  SenderEmail:
+    Type: String
+    Default: not-configured@example.com
+    Description: SES-verified sender address. Anything ending in @example.com means dry-run (alerts are recorded but no email is sent).
+  CoordinatorEmail:
+    Type: String
+    Default: ''
+    Description: Who hears when nobody has claimed a report. Optional.
+  AppUrl:
+    Type: String
+    Default: http://localhost:5173
+    Description: Public URL of the web app. Used for links in emails and to restrict the map key.
+  PhotoCheck:
+    Type: String
+    Default: 'on'
+    AllowedValues: ['on', 'off']
+    Description: Require a dog in every report photo. Turn off only to run the end-to-end tests.
+
+Conditions:
+  # A list of referers must not repeat itself, so the hosted address is added only when it differs.
+  HostedApp: !Not [!Equals [!Ref AppUrl, 'http://localhost:5173']]
+
+Globals:
+  Function:
+    Runtime: nodejs24.x
+    Architectures: [arm64]
+    MemorySize: 512
+    Timeout: 20
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref Table
+        NODE_OPTIONS: --enable-source-maps
+
+Resources:
+  # One table: reports, volunteers and alert records. gsi1 lists active reports and volunteers.
+  Table:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+        - { AttributeName: gsi1pk, AttributeType: S }
+        - { AttributeName: gsi1sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      GlobalSecondaryIndexes:
+        - IndexName: gsi1
+          KeySchema:
+            - { AttributeName: gsi1pk, KeyType: HASH }
+            - { AttributeName: gsi1sk, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+
+  # Report photos. Private: the API hands out links that expire after an hour.
+  PhotoBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      LifecycleConfiguration:
+        Rules:
+          - { Id: expire-photos, Status: Enabled, ExpirationInDays: 30 }
+
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireUppercase: false
+          RequireSymbols: false
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      PreventUserExistenceErrors: ENABLED
+      ExplicitAuthFlows:
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_USER_PASSWORD_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: ['*']
+        AllowHeaders: [authorization, content-type]
+        AllowMethods: [GET, POST, PUT, OPTIONS]
+        MaxAge: 600
+      # Reporting needs no account, so throttle the whole API.
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 20
+        ThrottlingRateLimit: 10
+      Auth:
+        DefaultAuthorizer: CognitoJwt
+        Authorizers:
+          CognitoJwt:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}
+              audience:
+                - !Ref UserPoolClient
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: false
+        Target: es2022
+        Sourcemap: true
+        External: ['@aws-sdk/client-*', '@aws-sdk/lib-*']
+        EntryPoints: [src/handlers/api.ts]
+    Properties:
+      CodeUri: .
+      Handler: api.handler
+      Environment:
+        Variables:
+          STATE_MACHINE_ARN: !Ref RescueMachine
+          PHOTO_BUCKET: !Ref PhotoBucket
+          PHOTO_CHECK: !Ref PhotoCheck
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref Table
+        - StepFunctionsExecutionPolicy:
+            StateMachineName: !GetAtt RescueMachine.Name
+        - Statement:
+            - Effect: Allow
+              Action: [s3:PutObject, s3:GetObject]
+              Resource: !Sub ${PhotoBucket.Arn}/reports/*
+            - Effect: Allow
+              Action: [rekognition:DetectLabels]
+              Resource: '*' # DetectLabels on raw bytes has no resource to scope to
+      Events:
+        ListReports:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Path: /reports, Method: GET, Auth: { Authorizer: NONE } }
+        CreateReport:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Path: /reports, Method: POST, Auth: { Authorizer: NONE } }
+        GetReport:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Path: '/reports/{id}', Method: GET, Auth: { Authorizer: NONE } }
+        AddSighting:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Path: '/reports/{id}/sightings', Method: POST, Auth: { Authorizer: NONE } }
+        GetMe:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Path: /me, Method: GET }
+        SaveMe:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Path: /me, Method: PUT }
+        Claim:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Path: '/reports/{id}/claim', Method: POST }
+        Release:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Path: '/reports/{id}/release', Method: POST }
+        Covered:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Path: '/reports/{id}/covered', Method: POST }
+
+  EscalateFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: false
+        Target: es2022
+        Sourcemap: true
+        External: ['@aws-sdk/client-*', '@aws-sdk/lib-*']
+        EntryPoints: [src/handlers/escalate.ts]
+    Properties:
+      CodeUri: .
+      Handler: escalate.handler
+      Environment:
+        Variables:
+          SENDER_EMAIL: !Ref SenderEmail
+          COORDINATOR_EMAIL: !Ref CoordinatorEmail
+          APP_URL: !Ref AppUrl
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref Table
+        - Statement:
+            - Effect: Allow
+              Action: [ses:SendEmail]
+              Resource: !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/*
+
+  RescueLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 14
+
+  # Standard (not Express) workflow: one run per report cycle, and waits can be hours.
+  RescueMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Type: STANDARD
+      DefinitionUri: statemachine/rescue.asl.json
+      DefinitionSubstitutions:
+        EscalateFunctionArn: !GetAtt EscalateFunction.Arn
+      Policies:
+        - LambdaInvokePolicy:
+            FunctionName: !Ref EscalateFunction
+        # Step Functions logging needs these log-delivery actions; they do not support resource-level scoping.
+        - Statement:
+            - Effect: Allow
+              Action:
+                - logs:CreateLogDelivery
+                - logs:GetLogDelivery
+                - logs:UpdateLogDelivery
+                - logs:DeleteLogDelivery
+                - logs:ListLogDeliveries
+                - logs:PutResourcePolicy
+                - logs:DescribeResourcePolicies
+                - logs:DescribeLogGroups
+              Resource: '*'
+      Logging:
+        Level: ALL
+        IncludeExecutionData: false
+        Destinations:
+          - CloudWatchLogsLogGroup:
+              LogGroupArn: !GetAtt RescueLogs.Arn
+
+  # Map tiles only, and only from the app's own addresses.
+  MapKey:
+    Type: AWS::Location::APIKey
+    Properties:
+      KeyName: !Sub ${AWS::StackName}-map
+      NoExpiry: true
+      ForceUpdate: true
+      Restrictions:
+        AllowActions: ['geo-maps:GetStaticMap', 'geo-maps:GetTile']
+        AllowResources:
+          - !Sub arn:aws:geo-maps:${AWS::Region}::provider/default
+        AllowReferers:
+          - http://localhost:5173/*
+          - http://localhost:5174/*
+          - !If [HostedApp, !Sub '${AppUrl}/*', !Ref 'AWS::NoValue']
+
+Outputs:
+  ApiUrl:
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  UserPoolId:
+    Value: !Ref UserPool
+  UserPoolClientId:
+    Value: !Ref UserPoolClient
+  TableName:
+    Value: !Ref Table
+  StateMachineArn:
+    Value: !Ref RescueMachine
+  MapKeyName:
+    Value: !Sub ${AWS::StackName}-map

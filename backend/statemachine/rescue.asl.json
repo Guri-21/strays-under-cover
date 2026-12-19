@@ -1,0 +1,82 @@
+{
+  "Comment": "Strays Under Cover, one report. Open: tell volunteers within 1 km, then further out, then the coordinator. Claim: give the volunteer time, then reopen and start the ladder again. Every step re-reads the report first, so a claim or a new cycle makes older runs stand down.",
+  "StartAt": "WhichTimer",
+  "States": {
+    "WhichTimer": {
+      "Type": "Choice",
+      "Choices": [{ "Variable": "$.kind", "StringEquals": "claim", "Next": "TimeToDeliver" }],
+      "Default": "TellNearby"
+    },
+
+    "TimeToDeliver": { "Type": "Wait", "SecondsPath": "$.claimSeconds", "Next": "ExpireClaim" },
+    "ExpireClaim": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${EscalateFunctionArn}",
+        "Payload": { "action": "expireClaim", "reportId.$": "$.reportId", "cycle.$": "$.cycle" }
+      },
+      "ResultSelector": { "continue.$": "$.Payload.continue", "cycle.$": "$.Payload.cycle" },
+      "ResultPath": "$.expired",
+      "Retry": [{ "ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "MaxAttempts": 3, "BackoffRate": 2 }],
+      "Next": "WasStillClaimed"
+    },
+    "WasStillClaimed": {
+      "Type": "Choice",
+      "Choices": [{ "Variable": "$.expired.continue", "BooleanEquals": true, "Next": "UseNewCycle" }],
+      "Default": "StoodDown"
+    },
+    "UseNewCycle": { "Type": "Pass", "InputPath": "$.expired.cycle", "ResultPath": "$.cycle", "Next": "TellNearby" },
+
+    "TellNearby": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${EscalateFunctionArn}",
+        "Payload": { "action": "notify", "level": "near", "reportId.$": "$.reportId", "cycle.$": "$.cycle" }
+      },
+      "ResultSelector": { "continue.$": "$.Payload.continue" },
+      "ResultPath": "$.near",
+      "Retry": [{ "ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "MaxAttempts": 3, "BackoffRate": 2 }],
+      "Next": "NearbyDone"
+    },
+    "NearbyDone": {
+      "Type": "Choice",
+      "Choices": [{ "Variable": "$.near.continue", "BooleanEquals": true, "Next": "WaitForClaim" }],
+      "Default": "StoodDown"
+    },
+    "WaitForClaim": { "Type": "Wait", "SecondsPath": "$.stepSeconds", "Next": "TellFurther" },
+    "TellFurther": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${EscalateFunctionArn}",
+        "Payload": { "action": "notify", "level": "wide", "reportId.$": "$.reportId", "cycle.$": "$.cycle" }
+      },
+      "ResultSelector": { "continue.$": "$.Payload.continue" },
+      "ResultPath": "$.wide",
+      "Retry": [{ "ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "MaxAttempts": 3, "BackoffRate": 2 }],
+      "Next": "FurtherDone"
+    },
+    "FurtherDone": {
+      "Type": "Choice",
+      "Choices": [{ "Variable": "$.wide.continue", "BooleanEquals": true, "Next": "WaitForClaimAgain" }],
+      "Default": "StoodDown"
+    },
+    "WaitForClaimAgain": { "Type": "Wait", "SecondsPath": "$.stepSeconds", "Next": "TellCoordinator" },
+    "TellCoordinator": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${EscalateFunctionArn}",
+        "Payload": { "action": "notify", "level": "coordinator", "reportId.$": "$.reportId", "cycle.$": "$.cycle" }
+      },
+      "ResultPath": null,
+      "Retry": [{ "ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "MaxAttempts": 3, "BackoffRate": 2 }],
+      "Next": "LadderFinished"
+    },
+
+    "StoodDown": { "Type": "Succeed" },
+    "LadderFinished": { "Type": "Succeed" }
+  }
+}

@@ -1,0 +1,324 @@
+/* Strays Under Cover: screens, map, artwork and motion. Tokens come from styles.css. */
+
+/* ---- Entrances: once, when something first appears ------------------------------------- */
+
+@keyframes rise {
+  from { opacity: 0; translate: 0 14px; filter: blur(6px); }
+}
+/* `backwards`, not `both`: nothing is left on the element afterwards, so fixed children still work. */
+.enter { animation: rise 560ms var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 70ms); }
+
+/* ---- Top bar --------------------------------------------------------------------------- */
+
+.topbar { position: sticky; top: 0; z-index: 30; background: rgba(11, 16, 35, 0.82); backdrop-filter: blur(14px); box-shadow: 0 1px 0 var(--hairline); }
+.topbar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; padding-block: 10px; }
+.wordmark { display: inline-flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; white-space: nowrap; }
+.wordmark-main { font: 600 19px/1 var(--font-display); letter-spacing: -0.02em; }
+.topnav { display: flex; gap: 22px; order: 3; width: 100%; }
+.topnav a { padding-block: 6px; border-bottom: 2px solid transparent; color: var(--ink-soft); font-weight: 500; font-size: 15px; text-decoration: none; transition: color 160ms, border-color 160ms; }
+.topnav a[aria-current='page'] { border-color: var(--lamp); color: var(--ink); }
+.topbar-row > .btn { margin-left: auto; }
+@media (min-width: 720px) { .topnav { order: 0; width: auto; } }
+@media (max-width: 719px) { .topbar { position: static; } }
+@media (max-width: 380px) { .wordmark-main { font-size: 16px; } .topbar-row > .btn { padding-inline: 14px; } }
+
+.safety { background: rgba(255, 180, 84, 0.09); font-size: 14px; line-height: 1.45; color: #ffe3bd; }
+.safety p { width: min(100% - 32px, 1120px); margin: 0 auto; padding-block: 8px; }
+@media (min-width: 600px) { .safety p { width: min(100% - 48px, 1120px); } }
+
+.demo-ribbon {
+  width: fit-content; max-width: calc(100% - 32px); margin: 10px auto 0; padding: 5px 16px;
+  border-radius: 999px; background: var(--lamp); color: var(--on-lamp); font-size: 14px; text-align: center;
+}
+
+/* Phones: keep the header, safety line and demo strip short so the night starts near the top. */
+@media (max-width: 599px) {
+  .topbar-row { padding-block: 8px 2px; row-gap: 0; }
+  .topnav a { font-size: 14px; }
+  .safety { font-size: 13px; }
+  .safety p { padding-block: 6px; }
+  .demo-ribbon { margin-top: 8px; font-size: 13px; }
+}
+
+.foot { padding-block: 28px; box-shadow: 0 -1px 0 var(--hairline); color: var(--ink-soft); font-size: 13px; }
+.foot p { margin: 0 0 4px; }
+.foot a { color: inherit; }
+
+/* ---- The night band -------------------------------------------------------------------- */
+
+.band {
+  position: relative;
+  isolation: isolate;
+  padding: 24px 0 36px;
+  background:
+    radial-gradient(55% 75% at 72% 55%, rgba(48, 66, 138, 0.75) 0%, transparent 72%),
+    linear-gradient(180deg, var(--night) 0%, #111937 55%, var(--night) 100%);
+}
+@media (min-width: 768px) { .band { padding: 40px 0 52px; } }
+.band-h1 { margin: 0 0 14px; font: 600 clamp(38px, 5.4vw, 66px)/1.02 var(--font-display); letter-spacing: -0.035em; text-wrap: balance; }
+.band-sub { margin: 0 0 22px; max-width: 46ch; color: var(--ink-soft); font-size: 18px; line-height: 1.55; }
+.band-meta { margin: 0 0 10px; font-size: 15px; color: var(--ink-soft); }
+.band-note { margin: 14px 0 0; max-width: 46ch; font-size: 14px; color: var(--ink-soft); }
+.band-note a { color: var(--cover-ink); }
+.band-error { margin: 14px 0 0; color: var(--danger); font-weight: 500; }
+.band-ok { margin: 16px 0 0; color: var(--cover-ink); font-weight: 600; font-size: 18px; }
+.band-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* The night turns warm, once, when a report is covered. */
+.band::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0;
+  background: radial-gradient(70% 100% at 30% 100%, rgba(255, 164, 72, 0.36), transparent 72%);
+}
+.band-warm::before { opacity: 1; animation: fade-in 1600ms var(--ease-out) 900ms backwards; }
+@keyframes fade-in { from { opacity: 0; } }
+
+/* ---- Home hero ------------------------------------------------------------------------- */
+
+.hero-grid { display: grid; gap: 12px; }
+.hero-grid > .scene { order: -1; height: 190px; }
+@media (min-width: 900px) {
+  .hero-grid { grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); align-items: center; gap: 32px; }
+  .hero-grid > .scene { order: 0; height: auto; }
+  .band-home { padding: 24px 0 32px; }
+}
+@media (max-width: 599px) {
+  .band-home { padding-top: 4px; }
+  .band-home .band-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .band-home .btn-big { padding-inline: 12px; font-size: 16px; }
+  .band-home .band-sub { margin-bottom: 16px; font-size: 16px; line-height: 1.45; }
+  .band-h1 { font-size: 33px; }
+}
+
+/* ---- The artwork ----------------------------------------------------------------------- */
+
+.scene { position: relative; min-width: 0; }
+.scene > svg {
+  display: block; width: 100%; height: 100%;
+  /* The street fades into the night instead of ending at a box edge. */
+  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+}
+.scene-controls { position: absolute; right: 0; top: 6px; display: flex; gap: 6px; }
+.scene-controls button {
+  display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  background: rgba(11, 16, 35, 0.66); color: var(--ink-soft); box-shadow: 0 0 0 1px var(--hairline);
+}
+
+.sc-bulb { animation: twinkle 2.8s ease-in-out infinite; }
+@keyframes twinkle { 50% { opacity: 0.45; } }
+
+.sc-fog { animation: drift 18s ease-in-out infinite alternate; }
+.sc-fog-b { animation-duration: 26s; animation-direction: alternate-reverse; }
+@keyframes drift { from { transform: translateX(-46px); } to { transform: translateX(46px); } }
+
+/* The story: shivering in the cold, the sack comes down, the light warms, slow sleeping breaths.
+   Without animation every shape already shows the covered picture. */
+.scene { --drop: 1.7s; }
+.scene-covered { --drop: 0.35s; }
+
+.sc-dog { animation: shiver 130ms linear 13 0s; }
+.scene-covered .sc-dog { animation: none; }
+@keyframes shiver { 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+
+.sc-blanket { transform-box: fill-box; transform-origin: 50% 100%; animation: drape 1100ms cubic-bezier(0.22, 0.9, 0.24, 1) var(--drop) backwards; }
+@keyframes drape {
+  0% { opacity: 0; transform: translate(46px, -150px) rotate(12deg) scale(1.04, 0.9); }
+  30% { opacity: 1; }
+  82% { transform: translate(0, 0) rotate(0) scale(1.02, 0.97); }
+  100% { transform: none; }
+}
+
+.sc-bloom { animation: fade-in 1500ms var(--ease-out) calc(var(--drop) + 0.8s) backwards; }
+
+.sc-breath { opacity: 0; animation: cold-air calc(var(--drop) + 0.9s) linear backwards; }
+@keyframes cold-air { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+.sc-breath circle { opacity: 0; animation: puff 1.2s ease-out 2; }
+.sc-breath circle:nth-child(2) { animation-delay: 0.25s; }
+.sc-breath circle:nth-child(3) { animation-delay: 0.5s; }
+@keyframes puff { 0% { opacity: 0.55; } 100% { opacity: 0; transform: translate(-30px, -26px); } }
+
+.sc-breathe { transform-box: fill-box; transform-origin: 50% 100%; animation: breathe 4.2s ease-in-out calc(var(--drop) + 1.6s) infinite; }
+@keyframes breathe { 50% { transform: scale(1.006, 1.028); } }
+
+/* No animation at all, so every shape falls back to the finished, covered picture. */
+.scene.is-paused * { animation: none !important; }
+.scene.is-away :is(.sc-bulb, .sc-fog, .sc-breathe) { animation-play-state: paused; }
+
+/* ---- Map and pins ---------------------------------------------------------------------- */
+
+.map { position: relative; height: 380px; overflow: hidden; border-radius: 24px; background: #10172f; box-shadow: var(--lift); }
+@media (min-width: 900px) { .map { height: 560px; } }
+.map-small, .map.map-small { height: 250px; margin-block: 12px; border-radius: 18px; }
+.map-plain {
+  cursor: crosshair;
+  background-image: linear-gradient(rgba(232, 238, 242, 0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(232, 238, 242, 0.06) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+.map-note { position: absolute; left: 12px; bottom: 10px; color: var(--ink-soft); font-size: 12px; }
+.map .maplibregl-ctrl-group { background: var(--raised); box-shadow: var(--lift); border-radius: 12px; overflow: hidden; }
+.map .maplibregl-ctrl-group button + button { border-top-color: var(--hairline); }
+.map .maplibregl-ctrl-icon { filter: invert(1); }
+
+.pin { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.pin-placed { position: absolute; transform: translate(-50%, -50%); }
+.pin { --state: var(--coral); }
+.pin[data-kind='claimed'] { --state: var(--lamp); }
+.pin[data-kind='covered'], .pin[data-kind='mine'] { --state: var(--cover-ink); }
+.pin[data-kind='draft'] { --state: var(--lamp); }
+.pin > span { grid-area: 1 / 1; border-radius: 50%; }
+.pin-dot {
+  position: relative; width: 22px; height: 22px; background: var(--state) center / cover no-repeat;
+  box-shadow: 0 0 0 3px #fff, 0 6px 16px rgba(0, 0, 0, 0.55), 0 0 22px var(--state);
+  animation: pin-drop 620ms cubic-bezier(0.34, 1.4, 0.5, 1) backwards;
+  transition: transform 160ms var(--ease-out);
+}
+.pin[data-photo='yes'] { width: 52px; height: 52px; }
+.pin[data-photo='yes'] .pin-dot { width: 46px; height: 46px; background-color: var(--raised); box-shadow: 0 0 0 3px var(--state), 0 8px 20px rgba(0, 0, 0, 0.6), 0 0 26px -2px var(--state); }
+@media (hover: hover) and (pointer: fine) { .pin:hover .pin-dot { transform: scale(1.12); } }
+@keyframes pin-drop { from { opacity: 0; translate: 0 -26px; scale: 0.9; } }
+/* A new, unclaimed report rings out three times: volunteers nearby are being told. */
+.pin-ping { width: 44px; height: 44px; border: 2px solid var(--state); opacity: 0; }
+.pin[data-kind='open'] .pin-ping, .pin[data-kind='draft'] .pin-ping { animation: ping 1.5s var(--ease-out) 0.4s 3 backwards; }
+@keyframes ping { 0% { opacity: 0.9; transform: scale(0.5); } 100% { opacity: 0; transform: scale(2.6); } }
+
+/* ---- Report list ----------------------------------------------------------------------- */
+
+.home-grid { display: grid; gap: 28px; }
+@media (min-width: 900px) { .home-grid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: start; } }
+.list-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+.list-head .h2 { margin: 0; }
+.tally { display: flex; gap: 14px; font-size: 14px; color: var(--ink-soft); }
+.tally span::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--state); }
+
+.report-list { display: grid; gap: 14px; }
+.report-card {
+  display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 16px; padding: 12px; border-radius: 22px;
+  background: var(--paper); box-shadow: var(--lift); color: inherit; text-decoration: none;
+  transition: background-color 200ms, transform 140ms var(--ease-out);
+}
+.report-card:active { transform: scale(0.985); }
+.report-photo { width: 108px; height: 108px; overflow: hidden; border-radius: 14px; background: var(--raised); }
+.report-photo img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 500ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  .report-card:hover { background: var(--raised); }
+  .report-card:hover img { transform: scale(1.07); }
+}
+.report-text { display: grid; gap: 4px; align-content: center; }
+.report-title { font: 600 19px/1.2 var(--font-display); letter-spacing: -0.01em; }
+
+.chip { justify-self: start; display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; line-height: 1.4; }
+.chip::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.chip-open { background: #43202b; color: #ffab9e; }
+.chip-claimed { background: #41301c; color: #ffcb85; }
+.chip-covered { background: #123b3a; color: var(--cover-ink); }
+
+.empty { display: grid; justify-items: center; gap: 4px; padding: 20px 20px 24px; text-align: center; }
+.empty .scene { width: 100%; max-width: 320px; height: 210px; }
+.empty .scene-controls { display: none; }
+
+/* ---- Report detail --------------------------------------------------------------------- */
+
+.detail-hero { display: grid; gap: 22px; }
+@media (min-width: 860px) { .detail-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 48px; } }
+.photo-frame { position: relative; margin: 0; overflow: hidden; border-radius: 28px; background: var(--raised); box-shadow: 0 40px 70px -40px rgba(0, 0, 0, 0.95), 0 0 0 1px var(--hairline); }
+.photo-frame img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.photo-frame .chip { position: absolute; left: 14px; bottom: 14px; max-width: calc(100% - 28px); }
+.detail-hero .scene { height: 300px; }
+@media (min-width: 860px) { .detail-hero .scene { height: 420px; } }
+
+.ring { display: flex; align-items: center; gap: 16px; margin: 0 0 22px; }
+.ring svg { flex: none; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 7; stroke-linecap: round; }
+.ring-track { stroke: rgba(168, 180, 210, 0.18); }
+.ring-value { stroke: var(--state); transition: stroke-dashoffset 1s linear; }
+.ring-cold { --state: var(--coral); }
+.ring-warm { --state: var(--lamp); }
+.ring p { display: grid; margin: 0; }
+.ring strong { font: 600 36px/1 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.ring span { color: var(--ink-soft); font-size: 15px; }
+
+.landmark { margin: 0 0 18px; padding: 16px 18px; border-radius: 18px; background: rgba(255, 180, 84, 0.12); box-shadow: 0 0 0 1px rgba(255, 180, 84, 0.35) inset; }
+.landmark span { display: block; color: var(--ink-soft); font-size: 14px; }
+.landmark strong { display: block; font: 600 22px/1.3 var(--font-display); }
+
+/* On a phone the one thing to do stays under the thumb. */
+.dock { display: flex; flex-wrap: wrap; gap: 12px; }
+@media (max-width: 719px) {
+  .dock {
+    position: fixed; inset: auto 0 0 0; z-index: 25; flex-wrap: nowrap; gap: 10px;
+    padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, rgba(11, 16, 35, 0) 0%, rgba(11, 16, 35, 0.95) 30%);
+  }
+  .dock .btn { flex: 1; padding-inline: 14px; }
+  .dock .btn:not(:only-child) { padding-inline: 8px; font-size: 16px; white-space: nowrap; }
+  .shell:has(.dock) .foot { padding-bottom: 120px; }
+}
+
+.detail-grid { display: grid; gap: 20px; }
+@media (min-width: 768px) { .detail-grid { grid-template-columns: minmax(300px, 5fr) minmax(0, 7fr); gap: 28px; align-items: start; } }
+.preview { display: block; width: 100%; max-height: 360px; margin-bottom: 12px; border-radius: 16px; object-fit: cover; }
+
+/* ---- Report form ----------------------------------------------------------------------- */
+
+.narrow { width: 100%; max-width: 640px; margin-inline: auto; }
+.volunteer { display: grid; gap: 20px; max-width: 640px; margin-inline: auto; }
+
+.capture {
+  position: relative; display: grid; place-items: center; align-content: center; gap: 6px; min-height: 250px;
+  overflow: hidden; border-radius: 20px; cursor: pointer; text-align: center; padding: 20px;
+  border: 2px dashed color-mix(in srgb, var(--lamp) 55%, transparent);
+  background: radial-gradient(70% 70% at 50% 40%, rgba(255, 180, 84, 0.13), transparent 70%), var(--night);
+  transition: border-color 200ms, transform 140ms var(--ease-out);
+}
+.capture:active { transform: scale(0.99); }
+.capture:focus-within { outline: 3px solid var(--lamp); outline-offset: 3px; }
+.capture input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.capture strong { font: 600 22px/1.2 var(--font-display); }
+.capture small { color: var(--ink-soft); font-size: 14px; }
+.capture-icon { display: grid; place-items: center; width: 68px; height: 68px; margin-bottom: 8px; border-radius: 50%; background: linear-gradient(180deg, #ffc570, var(--lamp-deep)); color: var(--on-lamp); }
+.capture.has-photo { padding: 0; border-style: solid; border-color: var(--hairline); }
+.capture.has-photo img { display: block; width: 100%; max-height: 380px; aspect-ratio: 4 / 3; object-fit: cover; animation: rise 520ms var(--ease-out) backwards; }
+.capture-again { position: absolute; right: 12px; bottom: 12px; padding: 6px 14px; border-radius: 999px; background: rgba(11, 16, 35, 0.82); font-size: 14px; font-weight: 600; }
+/* While the photo is being checked a band of light passes over it. */
+.scan { position: absolute; inset: 0; background: rgba(11, 16, 35, 0.34); }
+.scan::before {
+  content: ''; position: absolute; left: 0; right: 0; top: -30%; height: 30%;
+  background: linear-gradient(180deg, transparent, rgba(255, 196, 112, 0.55));
+  border-bottom: 2px solid #ffd59a;
+  animation: sweep 1.5s var(--ease-in-out) infinite;
+}
+@keyframes sweep { to { top: 100%; } }
+.scan span { position: absolute; left: 12px; right: 12px; bottom: 12px; padding: 8px 14px; border-radius: 999px; background: rgba(11, 16, 35, 0.9); font-weight: 600; font-size: 14px; }
+.spinner { width: 18px; height: 18px; border: 2.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 700ms linear infinite; }
+@keyframes spin { to { rotate: 360deg; } }
+
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+.compare figure { margin: 0; }
+.compare img { width: 100%; aspect-ratio: 1; border-radius: 14px; object-fit: cover; }
+.compare figcaption { color: var(--ink-soft); font-size: 14px; }
+
+/* ---- How it works ---------------------------------------------------------------------- */
+
+.about { display: grid; gap: 72px; }
+.steps { display: grid; gap: 16px; counter-reset: step; }
+.steps li, .points li { border-radius: 22px; background: var(--paper); box-shadow: var(--lift); padding: 22px; }
+.steps p, .points p { margin: 0; max-width: 46ch; color: var(--ink-soft); }
+.steps h3, .points h3 { margin-bottom: 6px; font-size: 20px; }
+.steps li::before {
+  counter-increment: step; content: counter(step); display: grid; place-items: center; width: 34px; height: 34px; margin-bottom: 14px;
+  border-radius: 50%; background: var(--lamp); color: var(--on-lamp); font: 700 16px/1 var(--font-display);
+}
+@media (min-width: 620px) { .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 980px) { .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.points { display: grid; gap: 14px; }
+.about-split { display: grid; gap: 24px; }
+@media (min-width: 1024px) { .about-split { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; gap: 32px; } }
+
+.flow { display: block; width: 100%; height: auto; }
+.flow-line { stroke: rgba(232, 238, 242, 0.26); stroke-width: 1.5; }
+.flow-tile { fill: var(--raised); stroke: var(--hairline); }
+.flow-tile.is-core { fill: #22675e; stroke: var(--cover); }
+.flow-name { fill: #fff; font: 600 14px var(--font-display); }
+.flow-meta { fill: var(--ink-soft); font: 400 12px var(--font-body); }
+.flow-tile.is-core ~ .flow-meta { fill: rgba(255, 255, 255, 0.85); }
+.flow-pulse { fill: var(--lamp); filter: drop-shadow(0 0 5px var(--lamp)); }
+.diagram-card { overflow: hidden; }
