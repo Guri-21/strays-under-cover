@@ -1,4 +1,3 @@
-// Generated with an AI coding assistant.
 // Boundary cases for the pure rules and validation.
 import { describe, expect, it } from 'vitest';
 import { approx } from '../src/lib/geo';
