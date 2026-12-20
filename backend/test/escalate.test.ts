@@ -1,4 +1,3 @@
-// Generated with an AI coding assistant.
 // The workflow step, with the database and email swapped for fakes, so no AWS call is made.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { handler } from '../src/handlers/escalate';
